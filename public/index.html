@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiplayer Drawing Grid</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .status {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 8px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .color-presets {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .color-btn {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #333;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            padding: 0;
+        }
+        
+        .color-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .color-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .brush-sizes {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .brush-btn {
+            padding: 10px 16px;
+            font-size: 14px;
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .brush-btn.active {
+            background: #667eea;
+            color: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.3);
+        }
+        
+        .brush-btn:hover {
+            background: #e0e0e0;
+        }
+        
+        .brush-btn.active:hover {
+            background: #5568d3;
+        }
+        
+        input[type="color"] {
+            width: 50px;
+            height: 50px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .grid-container {
+            display: inline-block;
+            border: 3px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f0f0f0;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(50, 12px);
+            grid-template-rows: repeat(50, 12px);
+            gap: 0;
+        }
+        
+        .cell {
+            width: 12px;
+            height: 12px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            cursor: crosshair;
+            transition: background-color 0.1s;
+        }
+        
+        .cell:hover {
+            opacity: 0.8;
+        }
+        
+        .info {
+            margin-top: 15px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Multiplayer Drawing Grid</h1>
+        <div id="status" class="status disconnected">Connecting to server...</div>
+        
+        <div class="controls">
+            <div class="color-picker">
+                <label for="colorPicker">Color:</label>
+                <input type="color" id="colorPicker" value="#000000">
+            </div>
+            <div class="color-presets">
+                <button class="color-btn" style="background: #FFD700;" onclick="selectColor('#FFD700')" title="Yellow"></button>
+                <button class="color-btn" style="background: #1E90FF;" onclick="selectColor('#1E90FF')" title="Blue"></button>
+                <button class="color-btn" style="background: #FF8C00;" onclick="selectColor('#FF8C00')" title="Orange"></button>
+                <button class="color-btn" style="background: #32CD32;" onclick="selectColor('#32CD32')" title="Green"></button>
+                <button class="color-btn" style="background: #FF1493;" onclick="selectColor('#FF1493')" title="Pink"></button>
+                <button class="color-btn" style="background: #000000;" onclick="selectColor('#000000')" title="Black"></button>
+            </div>
+            <div class="brush-sizes">
+                <button id="brush1" class="brush-btn active" onclick="setBrushSize(1)">1px</button>
+                <button id="brush3" class="brush-btn" onclick="setBrushSize(3)">3x3</button>
+                <button id="brush5" class="brush-btn" onclick="setBrushSize(5)">5px ●</button>
+            </div>
+            <button onclick="toggleEraser()">Eraser</button>
+        </div>
+        
+        <div class="grid-container">
+            <div class="grid" id="grid"></div>
+        </div>
+        
+        <div class="info">
+            Draw with others in real-time! • Click and drag to draw
+        </div>
+    </div>
+
+    <script>
+        const grid = document.getElementById('grid');
+        const colorPicker = document.getElementById('colorPicker');
+        const statusDiv = document.getElementById('status');
+        let isDrawing = false;
+        let isEraser = false;
+        let brushSize = 1;
+        const gridSize = 50;
+        let ws = null;
+        let cells = [];
+        let pendingUpdates = [];
+        
+        // WebSocket connection
+        function connectWebSocket() {
+            // Change this to your server URL when deployed
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}`;
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                console.log('Connected to server');
+                statusDiv.textContent = '🟢 Connected - Drawing with others!';
+                statusDiv.className = 'status connected';
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'init') {
+                    // Load initial grid state
+                    data.gridState.forEach((color, index) => {
+                        if (cells[index]) {
+                            cells[index].style.backgroundColor = color;
+                        }
+                    });
+                } else if (data.type === 'paint') {
+                    // Update cells from other users
+                    data.cells.forEach(cellData => {
+                        if (cells[cellData.index]) {
+                            cells[cellData.index].style.backgroundColor = cellData.color;
+                        }
+                    });
+                }
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                statusDiv.textContent = '🔴 Connection error';
+                statusDiv.className = 'status disconnected';
+            };
+            
+            ws.onclose = () => {
+                console.log('Disconnected from server');
+                statusDiv.textContent = '🔴 Disconnected - Reconnecting...';
+                statusDiv.className = 'status disconnected';
+                
+                // Attempt to reconnect after 3 seconds
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+        
+        // Create 50x50 grid
+        for (let i = 0; i < 2500; i++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.index = i;
+            cells.push(cell);
+            
+            cell.addEventListener('mousedown', () => {
+                isDrawing = true;
+                paintCell(cell);
+            });
+            
+            cell.addEventListener('mouseover', () => {
+                if (isDrawing) {
+                    paintCell(cell);
+                }
+            });
+            
+            cell.addEventListener('mouseup', () => {
+                isDrawing = false;
+                sendPendingUpdates();
+            });
+            
+            grid.appendChild(cell);
+        }
+        
+        // Stop drawing when mouse leaves the grid
+        document.addEventListener('mouseup', () => {
+            isDrawing = false;
+            sendPendingUpdates();
+        });
+        
+        function paintCell(cell) {
+            const cellIndex = parseInt(cell.dataset.index);
+            const row = Math.floor(cellIndex / gridSize);
+            const col = cellIndex % gridSize;
+            const color = isEraser ? '#ffffff' : colorPicker.value;
+            
+            if (brushSize === 1) {
+                // Single pixel
+                applyColorAndQueue(cellIndex, color);
+            } else if (brushSize === 3) {
+                // 3x3 square
+                for (let r = -1; r <= 1; r++) {
+                    for (let c = -1; c <= 1; c++) {
+                        const newRow = row + r;
+                        const newCol = col + c;
+                        if (newRow >= 0 && newRow < gridSize && newCol >= 0 && newCol < gridSize) {
+                            const targetIndex = newRow * gridSize + newCol;
+                            applyColorAndQueue(targetIndex, color);
+                        }
+                    }
+                }
+            } else if (brushSize === 5) {
+                // 5 pixel wide circle
+                const offsets = [
+                    [0, 0],
+                    [-1, 0], [1, 0], [0, -1], [0, 1],
+                    [-1, -1], [-1, 1], [1, -1], [1, 1],
+                    [-2, 0], [2, 0], [0, -2], [0, 2]
+                ];
+                
+                offsets.forEach(([r, c]) => {
+                    const newRow = row + r;
+                    const newCol = col + c;
+                    if (newRow >= 0 && newRow < gridSize && newCol >= 0 && newCol < gridSize) {
+                        const targetIndex = newRow * gridSize + newCol;
+                        applyColorAndQueue(targetIndex, color);
+                    }
+                });
+            }
+        }
+        
+        function applyColorAndQueue(index, color) {
+            cells[index].style.backgroundColor = color;
+            pendingUpdates.push({ index, color });
+        }
+        
+        function sendPendingUpdates() {
+            if (pendingUpdates.length > 0 && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'paint',
+                    cells: pendingUpdates
+                }));
+                pendingUpdates = [];
+            }
+        }
+        
+        function selectColor(color) {
+            colorPicker.value = color;
+            isEraser = false;
+            const eraserBtn = document.querySelector('button[onclick="toggleEraser()"]');
+            eraserBtn.style.background = '#667eea';
+            eraserBtn.textContent = 'Eraser';
+        }
+        
+        function setBrushSize(size) {
+            brushSize = size;
+            document.querySelectorAll('.brush-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('brush' + size).classList.add('active');
+        }
+        
+        function toggleEraser() {
+            isEraser = !isEraser;
+            const button = event.target;
+            if (isEraser) {
+                button.style.background = '#e74c3c';
+                button.textContent = 'Drawing Mode';
+            } else {
+                button.style.background = '#667eea';
+                button.textContent = 'Eraser';
+            }
+        }
+        
+        // Connect to WebSocket server on page load
+        connectWebSocket();
+    </script>
+</body>
+</html>
